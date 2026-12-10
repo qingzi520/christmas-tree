@@ -529,6 +529,7 @@
             </div>
             <!-- 【修改】添加了 Press 'S' for Stats 的提示 -->
             <div class="hint-text">🫰 比心变爱心 | 🙏 双手合十下暴风雪</div>
+            <div id="gesture-status" style="margin-top:6px;display:none;background:rgba(20,16,8,.55);border:1px solid rgba(232,201,122,.55);color:#f7ead0;padding:4px 14px;border-radius:999px;font-size:13px;letter-spacing:1px"></div>
         </div>
 
         <!-- 触屏模式切换按钮 -->
@@ -651,7 +652,7 @@
         let heartBlend = 0;       // 0=圣诞树配色 1=爱心粉红（平滑过渡）
         let heartReady = false;
         let heartEnteredAt = 0;   // 进入爱心模式的时刻（蓄势散开 + 停留锁）
-        const HEART_HOLD_MS = 3200; // v12：只在汇聚成形期间（约进入后 2.2s）+ 约 1 秒内防误触，之后握拳/张手/点空白/双击立刻能变回圣诞树（v11 的 10.2 秒停留锁太长，手势像失灵）
+        const HEART_HOLD_MS = 2200; // v12：只在汇聚成形期间（约进入后 2.2s）+ 约 1 秒内防误触，之后握拳/张手/点空白/双击立刻能变回圣诞树（v11 的 10.2 秒停留锁太长，手势像失灵）
         const HEART_CENTER = new THREE.Vector3(0, 0.6, 0);
         const _heartPink = new THREE.Color(0xff4d8d);
         const _tmpV = new THREE.Vector3(), _tmpM = new THREE.Matrix4(); // 零分配 scratch
@@ -804,7 +805,7 @@
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 820 ? 1.75 : 2));
             // v10：ACES 电影级色调映射（配合 HDR HalfFloat 后期管线，颜色浓郁、高光不死白）
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.22;
+            renderer.toneMappingExposure = 1.0;
             container.appendChild(renderer.domElement);
             mainGroup = new THREE.Group();
             scene.add(mainGroup);
@@ -852,7 +853,7 @@
             composer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 820 ? 1.75 : 2));
             composer.setSize(size.x, size.y);
             composer.addPass(new RenderPass(scene, camera));
-            bloomPass = new UnrealBloomPass(size, 0.9, 0.45, 0.85);
+            bloomPass = new UnrealBloomPass(size, 0.42, 0.35, 1.0);
             // v10 修 alpha：bloom 模糊 shader 原版写死 alpha=1.0，叠加后整屏不透明，
             // 背后的极光画布从 v8 起一直被盖住；改成透传原 alpha 后极光才能真正透出来
             bloomPass.separableBlurMaterials.forEach(m => {
@@ -1081,8 +1082,8 @@
 // --> 
         // 海报款粒子：9000 颗 GPU 光点，树形 <-> 爱心 <-> 散开 三态形变（带拖尾层）
         function createPosterParticles() {
-            const N = 9000, H = CONFIG.particles.treeHeight, R = CONFIG.particles.treeRadius;
-            const golds = [[1.0,0.84,0.42],[1.0,0.72,0.28],[1.0,0.92,0.66],[0.92,0.62,0.20],[1.0,0.80,0.35]];
+            const N = 15000, H = CONFIG.particles.treeHeight, R = CONFIG.particles.treeRadius;
+            const golds = [[0.95,0.68,0.24],[0.88,0.55,0.16],[1.0,0.78,0.38],[0.78,0.48,0.13],[0.98,0.70,0.28]];
             const jewels = [[1.0,0.35,0.45],[0.4,0.65,1.0],[0.45,0.95,0.85],[1.0,0.55,0.75]];
             const pos = new Float32Array(N*3), heart = new Float32Array(N*3),
                   scat = new Float32Array(N*3), col = new Float32Array(N*3),
@@ -1092,8 +1093,8 @@
             for (let i = 0; i < N; i++) {
                 const t = Math.pow(Math.random(), 0.9);
                 let y = -H/2 + t * H;
-                const tier = 0.86 + 0.14 * Math.sin(t * 9 * Math.PI * 2 - Math.PI/2);
-                const rMax = (R * 1.05 * Math.pow(1 - t, 1.12) + 0.25) * tier;
+                const tier = 0.82 + 0.18 * Math.sin(t * 9 * Math.PI * 2 - Math.PI/2);
+                const rMax = (R * 1.22 * Math.pow(1 - t, 1.05) + 0.25) * tier;
                 const rr = rMax * (0.30 + 0.70 * Math.pow(Math.random(), 0.55));
                 const ang = Math.random() * Math.PI * 2;
                 y -= (rr / Math.max(rMax, 0.001)) * 0.85 * (1 - t);
@@ -1114,15 +1115,15 @@
                 scat.set([sr*Math.sin(ph)*Math.cos(th), sr*Math.sin(ph)*Math.sin(th)*0.8, sr*Math.cos(ph)], i*3);
                 const jewel = Math.random() < 0.045;
                 const c = jewel ? jewels[i % jewels.length] : golds[Math.floor(Math.random()*golds.length)];
-                const bright = jewel ? 1.5 : 1.25 + Math.random()*0.9;
+                const bright = jewel ? 1.05 : 0.72 + Math.random()*0.55;
                 col.set([c[0]*bright, c[1]*bright, c[2]*bright], i*3);
                 // 爱心配色：玫红->粉白渐变（按高度）+ 白色闪光点
                 const hyN = THREE.MathUtils.clamp((hy*hs*fill + 12) / 24, 0, 1);
                 const sparkle = Math.random() < 0.06;
-                const hb = 1.35 + Math.random()*0.8;
+                const hb = 0.95 + Math.random()*0.5;
                 hcol.set(sparkle ? [hb, hb*0.95, hb] :
                     [(1.0)*hb, (0.28 + 0.42*hyN)*hb, (0.48 + 0.34*hyN)*hb], i*3);
-                siz[i] = Math.random() < 0.03 ? 2.6 + Math.random()*1.4 : 0.55 + Math.random()*1.15;
+                siz[i] = Math.random() < 0.02 ? 2.0 + Math.random()*1.0 : 0.38 + Math.random()*0.85;
                 pha[i] = Math.random() * Math.PI * 2;
                 dly[i] = Math.random();
             }
@@ -1252,7 +1253,7 @@
             starShape.closePath();
             const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.4, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 2 });
             starGeo.center(); 
-            const starMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 2.4, metalness: 1.0, roughness: 0 });
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.5, metalness: 1.0, roughness: 0 });
             const star = new THREE.Mesh(starGeo, starMat);
             star.position.set(0, CONFIG.particles.treeHeight/2 + 1.2, 0);
             mainGroup.add(star);
@@ -1591,7 +1592,7 @@
 
         function addPhotoToScene(texture) {
             const frameGeo = new THREE.BoxGeometry(2.35, 2.35, 0.09);
-            const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.champagneGold, metalness: 1.0, roughness: 0.1 });
+            const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.champagneGold, metalness: 0.55, roughness: 0.35, emissive: 0x664400, emissiveIntensity: 0.5 });
             const frame = new THREE.Mesh(frameGeo, frameMat);
             let width = 2.0; let height = 2.0;
             if (texture.image) {
@@ -1640,14 +1641,10 @@
 //   - @Style: Luxury Dashboard UI (Hidden by default, toggle with 'S')
 // --> 
         function loadPredefinedImages() {
-            // 样品演示：预挂 6 张示例照片卡，正式定制时换成客户照片
             const samples = [
-                ['合照', '🎄', '#7a1f2b', '#d98a4b'],
-                ['宠物', '🐱', '#1f4d3a', '#7fb069'],
-                ['生日', '🎂', '#5b2a86', '#e07a9a'],
-                ['旅行', '✈️', '#144d6b', '#5fb4c9'],
-                ['日常', '☀️', '#8a5a13', '#e8c97a'],
-                ['回忆', '💛', '#6b2137', '#e8a58c']
+                ['合照', '🎄', '#7a1f2b', '#d98a4b'], ['宠物', '🐱', '#1f4d3a', '#7fb069'],
+                ['生日', '🎂', '#5b2a86', '#e07a9a'], ['旅行', '✈️', '#144d6b', '#5fb4c9'],
+                ['日常', '☀️', '#8a5a13', '#e8c97a'], ['回忆', '💛', '#6b2137', '#e8a58c']
             ];
             samples.forEach(([label, emoji, c1, c2]) => {
                 const cv = document.createElement('canvas');
@@ -1657,20 +1654,11 @@
                 g.addColorStop(0, c1); g.addColorStop(1, c2);
                 ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
                 ctx.fillStyle = 'rgba(255,255,255,.75)';
-                for (let i = 0; i < 70; i++) {
-                    ctx.beginPath();
-                    ctx.arc(Math.random()*512, Math.random()*512, 2 + Math.random()*4, 0, 7);
-                    ctx.fill();
-                }
-                ctx.textAlign = 'center';
-                ctx.font = '190px serif';
-                ctx.fillText(emoji, 256, 290);
-                ctx.font = 'bold 64px sans-serif';
-                ctx.fillStyle = '#fff8ea';
-                ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12;
-                ctx.fillText(label, 256, 440);
-                const t = new THREE.CanvasTexture(cv);
-                t.colorSpace = THREE.SRGBColorSpace;
+                for (let i = 0; i < 70; i++) { ctx.beginPath(); ctx.arc(Math.random()*512, Math.random()*512, 2 + Math.random()*4, 0, 7); ctx.fill(); }
+                ctx.textAlign = 'center'; ctx.font = '190px serif'; ctx.fillText(emoji, 256, 290);
+                ctx.font = 'bold 64px sans-serif'; ctx.fillStyle = '#fff8ea';
+                ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 12; ctx.fillText(label, 256, 440);
+                const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
                 addPhotoToScene(t);
             });
         }
@@ -1690,9 +1678,9 @@
                 const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm");
                 handLandmarker = await HandLandmarker.createFromOptions(vision, {
                     baseOptions: { modelAssetPath: `https://cdn.jsdelivr.net/gh/abouchedidxcode/open-source-hands@main/public/models/hand_landmarker.task`, delegate: "GPU" },
-                    runningMode: "VIDEO", numHands: 2 // v13：双手识别，支持双手合十 🙏 下暴风雪
+                    runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.45, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.6
                 });
-                const constraints = { video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } };
+                const constraints = { video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } };
                 const stream = await navigator.mediaDevices.getUserMedia(constraints);
                 video.srcObject = stream;
                 video.addEventListener("loadeddata", predictWebcam);
@@ -1735,16 +1723,26 @@
         // 与捏合区分：捏合时其余三指张开；与握拳区分：握拳时食指完全蜷起。
         let gestureCandidate = null, gestureSince = 0, lastHeartGestureAt = 0;
         let prayerCandidate = false, prayerSince = 0, lastPrayerGestureAt = 0; // v13：双手合十候选（保持约0.35秒触发）
+        function isFist(lm, handSize) {
+            const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+            // 四指全部蜷回：指尖明显比第二关节更靠近手腕
+            return [[8,6],[12,10],[16,14],[20,18]].every(([tip, pip]) => d(tip, 0) < d(pip, 0) * 1.02);
+        }
         function isFingerHeart(lm, handSize) {
             const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
-            // v12：阈值适当放宽，真人比心时指尖交叉的距离/角度因人而异，
-            // 太严会摆了半天触发不了；与捏合/握拳的区分仍靠下面三条硬条件。
-            if (d(4, 8) > 0.68 * handSize) return false;        // 拇指食指指尖要靠近/交叉
-            if (d(8, 5) < 0.32 * handSize) return false;        // 食指半伸（握拳时指尖贴回掌心、离指根很近）
-            if (d(8, 0) < d(5, 0) * 1.0) return false;          // 食指尖比指根离手腕远（没蜷回掌心）
-            if (d(4, 6) > 1.0 * handSize) return false;         // 拇指要伸到食指附近交叉
-            const curled = (tip, pip) => d(tip, 0) < d(pip, 0) * 1.12;
-            return curled(12, 10) && curled(16, 14) && curled(20, 18); // 其余三指弯曲（区别于捏合：捏合时三指张开）
+            if (isFist(lm, handSize)) return false;             // 握拳绝不触发爱心
+            if (d(4, 8) > 0.42 * handSize) return false;        // 拇指食指指尖真正交叉贴近
+            if (d(8, 5) < 0.52 * handSize) return false;        // 食指半伸出（握拳时指尖贴回掌心）
+            if (d(8, 0) < d(5, 0) * 1.18) return false;         // 食指尖明显比指根离手腕远
+            if (d(4, 2) < 0.5 * handSize) return false;         // 拇指伸出交叉（握拳时拇指蜷着）
+            if (d(4, 6) > 0.75 * handSize) return false;        // 拇指尖落在食指中段附近
+            // 食指没有完全折叠：5->6 与 6->8 方向不能反折
+            const v1 = { x: lm[6].x - lm[5].x, y: lm[6].y - lm[5].y };
+            const v2 = { x: lm[8].x - lm[6].x, y: lm[8].y - lm[6].y };
+            const cosA = (v1.x*v2.x + v1.y*v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) + 1e-6);
+            if (cosA < -0.25) return false;
+            const curled = (tip, pip) => d(tip, 0) < d(pip, 0) * 1.05;
+            return curled(12, 10) && curled(16, 14) && curled(20, 18); // 其余三指弯曲
         }
 
         // v13：双手合十 🙏 判定（两手各 21 点）
@@ -1823,41 +1821,40 @@
                 const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
                 const extensionRatio = avgTipDist / handSize; const pinchRatio = pinchDist / handSize;
                 debugInfo.innerText = `Gesture Detected: ${STATE.mode}`;
-                // v10：比心手势优先判定，必须排在握拳之前——比心时三指弯曲，extensionRatio 也偏低
                 const nowMs = performance.now();
-                const fingerHeart = isFingerHeart(lm, handSize);
+                const statusEl = document.getElementById('gesture-status');
+                const setStatus = (txt) => { if (statusEl && statusEl.textContent !== txt) { statusEl.textContent = txt; statusEl.style.display = txt ? 'inline-block' : 'none'; } };
+                const fist = isFist(lm, handSize) || extensionRatio < 1.35;
+                const openHand = extensionRatio > 1.68 && !fist;
+                const stable = (name, ms) => {
+                    if (gestureCandidate !== name) { gestureCandidate = name; gestureSince = nowMs; return false; }
+                    return nowMs - gestureSince > ms;
+                };
+                // v10：比心手势优先判定，必须排在握拳之前——比心时三指弯曲，extensionRatio 也偏低
+                const fingerHeart = isFingerHeart(lm, handSize) && !fist;
                 if (STATE.mode === 'HEART') {
-                    gestureCandidate = null;
-                    // v12 修复爱心变不回去：v11 停留锁长达 10.2 秒，且退出阈值比平时更严
-                    // （握拳要 <1.35、张手要 >1.75，中间 1.35~1.75 是死区，普通握拳/张手
-                    // 经常落进去，于是怎么摆都退不出来）。现在：汇聚成形后（约 3.2 秒）
-                    // 手势立刻能退出，阈值与平时一致（握拳 <1.5、张手 >1.65）；
-                    // 还保持着比心时不退出（比心三指弯曲、伸展比本来就低，不能用
-                    // 伸展比强制退出，否则保持比心会被误退）；一旦改成握拳，食指
-                    // 蜷回掌心，比心判定自动失效，握拳退出随即生效。
-                    if (nowMs - heartEnteredAt > HEART_HOLD_MS) {
-                        if (extensionRatio > 1.65) { STATE.mode = 'SCATTER'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
-                        else if (extensionRatio < 1.5 && !fingerHeart) { STATE.mode = 'TREE'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
-                    }
+                    if (fingerHeart) { gestureCandidate = null; setStatus('🫰 比心'); }
+                    else if (nowMs - heartEnteredAt > HEART_HOLD_MS && fist) {
+                        setStatus('✊ 握拳');
+                        if (stable('TREE', 180)) { gestureCandidate = null; STATE.mode = 'TREE'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
+                    } else if (nowMs - heartEnteredAt > HEART_HOLD_MS && openHand) {
+                        setStatus('🖐 张手');
+                        if (stable('SCATTER', 180)) { gestureCandidate = null; STATE.mode = 'SCATTER'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
+                    } else { gestureCandidate = null; setStatus('💗 爱心'); }
                 } else if (fingerHeart) {
-                    // 保持比心约 0.35 秒才触发，防误触；v12 加 250ms 容错，
-                    // 识别偶尔闪断一两帧不重新计时，真人手抖也能稳定触发
                     lastHeartGestureAt = nowMs;
-                    if (gestureCandidate !== 'HEART') { gestureCandidate = 'HEART'; gestureSince = nowMs; }
-                    else if (nowMs - gestureSince > 350) { gestureCandidate = null; enterHeartMode(); }
-                } else if (gestureCandidate === 'HEART' && nowMs - lastHeartGestureAt < 250) {
-                    // 比心识别闪断容错期内先不做其它手势判定，等下一帧确认
+                    setStatus('🫰 比心保持住…');
+                    if (stable('HEART', 500)) { gestureCandidate = null; setStatus('💗 爱心'); enterHeartMode(); }
+                } else if (gestureCandidate === 'HEART' && nowMs - lastHeartGestureAt < 150) {
+                    // 比心闪断容错
+                } else if (fist) {
+                    setStatus('✊ 握拳');
+                    if (stable('TREE', 150)) { STATE.mode = 'TREE'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
+                } else if (openHand) {
+                    setStatus('🖐 张手');
+                    if (stable('SCATTER', 200)) { STATE.mode = 'SCATTER'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
                 } else {
-                    gestureCandidate = null;
-                    // v13：暴风雪时握拳/张手也能停雪（同时照常变回圣诞树/散开）
-                    if (extensionRatio < 1.5) { STATE.mode = 'TREE'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
-                    else if (pinchRatio < 0.35) {
-                        if (STATE.mode !== 'FOCUS') {
-                            STATE.mode = 'FOCUS';
-                            const photos = particleSystem.filter(p => p.type === 'PHOTO');
-                            if (photos.length) STATE.focusTarget = photos[Math.floor(Math.random()*photos.length)].mesh;
-                        }
-                    } else if (extensionRatio > 1.7) { STATE.mode = 'SCATTER'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
+                    gestureCandidate = null; setStatus('');
                 }
             } else {
                 STATE.hand.detected = false;
@@ -1933,6 +1930,11 @@
             }
             mainGroup.rotation.y = STATE.rotation.y;
             mainGroup.rotation.x = STATE.rotation.x;
+            const gsTarget = (STATE.mode === 'TREE') ? 1.3 : (STATE.mode === 'HEART' ? 1.04 : 1.0);
+            const gs = mainGroup.scale.x + (gsTarget - mainGroup.scale.x) * Math.min(1, 2.2 * dt);
+            mainGroup.scale.setScalar(gs);
+            const gyTarget = (STATE.mode === 'TREE') ? -2.4 : 0;
+            mainGroup.position.y += (gyTarget - mainGroup.position.y) * Math.min(1, 2.2 * dt);
             if (posterPoints) {
                 const grow = THREE.MathUtils.clamp((clock.elapsedTime - 0.4) / 3.6, 0, 1);
                 posterPoints.geometry.setDrawRange(0, Math.floor(posterTotal * grow));
@@ -1985,7 +1987,7 @@
             if (bloomPass) {
                 const climax = (STATE.mode === 'HEART')
                     ? Math.max(0, 1 - Math.abs(performance.now() - heartEnteredAt - 1700) / 700) : 0;
-                bloomPass.strength = 0.9 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
+                bloomPass.strength = 0.42 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
             }
             // 树干/小星星在爱心模式缩小消失，变回圣诞树时再长回来
             for (let i = 0; i < staticDecor.length; i++) {
