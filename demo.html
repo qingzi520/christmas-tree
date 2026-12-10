@@ -462,7 +462,7 @@
     </script>
 </head>
 <body>
-    <style>.controls-wrapper label.control-btn{display:none!important}</style>
+    <style>.controls-wrapper label.control-btn{display:none!important}#code-rain,#right-deco{display:none!important}</style>
     <div style="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;background:rgba(20,16,8,.55);border:1px solid rgba(232,201,122,.65);color:#f7ead0;padding:7px 16px;border-radius:999px;font-size:13px;letter-spacing:1px;white-space:nowrap;backdrop-filter:blur(6px)">样品演示 · 可定制照片 / 祝福语 / 音乐</div>
 
 
@@ -595,16 +595,16 @@
         // --- 核心配置 ---
         const CONFIG = {
             colors: {
-                bg: 0x0d0a24, 
-                fog: 0x0d0a24,
+                bg: 0x0a1230, 
+                fog: 0x0a1230,
                 champagneGold: 0xffd966, 
                 deepGreen: 0x03180a,     
                 accentRed: 0xe01e37,     
             },
             particles: {
-                count: 1500,     
-                dustCount: 1400, 
-                snowCount: 1000,
+                count: 650,     
+                dustCount: 800, 
+                snowCount: 1500,
                 treeHeight: 28,  
                 treeRadius: 10    
             },
@@ -643,6 +643,7 @@
         const ornamentMats = [];
         // v10：爱心模式状态（比心手势 🫰 / 按钮触发）
         let bloomPass = null;
+        let posterPoints = null, posterUniforms = null, posterTotal = 0;
         let heartLight = null, heartGlow = null, heartGlowOuter = null; // v11：双层光晕（内亮 + 外宽柔）
         const miniHearts = [];
         const staticDecor = [];   // 爱心模式时缩小的树干/小星星等静态装饰
@@ -695,9 +696,10 @@
             setupEnvironment(); 
             setupLights();
             createTextures();
-            createParticles(); 
+            createParticles();
+            createPosterParticles();
             createDust();
-            createSideTrees(); createTrunk(); createGarland(); createGroundDecor(); // v8：两侧彩树 + 螺旋彩带 + 地面装饰（v9：+主树干）
+            createTrunk(); createGarland(); createGroundDecor(); // v8：两侧彩树 + 螺旋彩带 + 地面装饰（v9：+主树干）
             createHeartDecor(); assignHeartPositions(); // v10：爱心光晕/小爱心/材质登记 + 预计算爱心位置
             createSnow();
             loadPredefinedImages();
@@ -850,7 +852,7 @@
             composer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 820 ? 1.75 : 2));
             composer.setSize(size.x, size.y);
             composer.addPass(new RenderPass(scene, camera));
-            bloomPass = new UnrealBloomPass(size, 0.55, 0.32, 1.0);
+            bloomPass = new UnrealBloomPass(size, 0.9, 0.45, 0.85);
             // v10 修 alpha：bloom 模糊 shader 原版写死 alpha=1.0，叠加后整屏不透明，
             // 背后的极光画布从 v8 起一直被盖住；改成透传原 alpha 后极光才能真正透出来
             bloomPass.separableBlurMaterials.forEach(m => {
@@ -1064,7 +1066,7 @@
             photos.forEach((p, i) => {
                 const y = bottomY + stepY * i + stepY/2;
                 const normalizedH = (y + h/2) / CONFIG.particles.treeHeight; 
-                const r = Math.max(1.0, CONFIG.particles.treeRadius * (1.0 - normalizedH)) + 3.0; 
+                const r = Math.max(1.0, CONFIG.particles.treeRadius * (1.0 - normalizedH)) + 2.1; 
                 const angle = normalizedH * Math.PI * 2 * loops + (Math.PI/4); 
                 p.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
                 p.growDelay = Math.max(0, (CONFIG.particles.treeHeight / 2 - p.posTree.y) / CONFIG.particles.treeHeight * 3.4);
@@ -1077,6 +1079,68 @@
 //   - @Description: 3D Christmas tree with AI Gestures + Touch + Traffic Analytics. (v12: 修爱心手势变不回圣诞树 + 极光更细腻，2026-12-08）
 //   - @Style: Luxury Dashboard UI (Hidden by default, toggle with 'S')
 // --> 
+        // 海报款粒子树：9000 颗金色光点按分层树冠轮廓堆成茂密发光的树体
+        function createPosterParticles() {
+            const N = 9000, H = CONFIG.particles.treeHeight, R = CONFIG.particles.treeRadius;
+            const pts = [];
+            const golds = [[1.0,0.84,0.42],[1.0,0.72,0.28],[1.0,0.92,0.66],[0.92,0.62,0.20],[1.0,0.80,0.35]];
+            const jewels = [[1.0,0.35,0.45],[0.4,0.65,1.0],[0.45,0.95,0.85],[1.0,0.55,0.75]];
+            for (let i = 0; i < N; i++) {
+                const t = Math.pow(Math.random(), 0.9);
+                let y = -H/2 + t * H;
+                const tier = 0.86 + 0.14 * Math.sin(t * 9 * Math.PI * 2 - Math.PI/2);
+                const rMax = (R * 1.05 * Math.pow(1 - t, 1.12) + 0.25) * tier;
+                const rr = rMax * (0.30 + 0.70 * Math.pow(Math.random(), 0.55));
+                const ang = Math.random() * Math.PI * 2;
+                y -= (rr / Math.max(rMax, 0.001)) * 0.85 * (1 - t);
+                const jewel = Math.random() < 0.045;
+                const c = jewel ? jewels[i % jewels.length] : golds[Math.floor(Math.random() * golds.length)];
+                const bright = (jewel ? 1.5 : 1.25 + Math.random() * 0.9);
+                pts.push({ x: Math.cos(ang) * rr, y, z: Math.sin(ang) * rr,
+                           r: c[0]*bright, g: c[1]*bright, b: c[2]*bright,
+                           s: Math.random() < 0.03 ? 2.6 + Math.random()*1.4 : 0.55 + Math.random()*1.15,
+                           ph: Math.random() * Math.PI * 2 });
+            }
+            pts.sort((a, b) => b.y - a.y);
+            const pos = new Float32Array(N*3), col = new Float32Array(N*3),
+                  siz = new Float32Array(N), pha = new Float32Array(N);
+            pts.forEach((q, i) => { pos.set([q.x,q.y,q.z], i*3); col.set([q.r,q.g,q.b], i*3); siz[i]=q.s; pha[i]=q.ph; });
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+            geo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+            geo.setAttribute('aPhase', new THREE.BufferAttribute(pha, 1));
+            posterUniforms = { uTime: { value: 0 }, uOpacity: { value: 1 },
+                               uPR: { value: Math.min(window.devicePixelRatio || 1, 2) } };
+            const mat = new THREE.ShaderMaterial({
+                uniforms: posterUniforms, transparent: true, depthWrite: false,
+                blending: THREE.AdditiveBlending,
+                vertexShader: `
+                    attribute vec3 aColor; attribute float aSize; attribute float aPhase;
+                    uniform float uTime; uniform float uPR;
+                    varying vec3 vColor; varying float vTw;
+                    void main() {
+                        vColor = aColor;
+                        vTw = 0.72 + 0.28 * sin(uTime * 2.4 + aPhase * 3.1);
+                        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+                        gl_PointSize = aSize * uPR * vTw * (170.0 / -mv.z);
+                        gl_Position = projectionMatrix * mv;
+                    }`,
+                fragmentShader: `
+                    uniform float uOpacity;
+                    varying vec3 vColor; varying float vTw;
+                    void main() {
+                        float d = length(gl_PointCoord - 0.5);
+                        float a = smoothstep(0.5, 0.05, d);
+                        gl_FragColor = vec4(vColor * vTw, a * uOpacity);
+                    }`
+            });
+            posterPoints = new THREE.Points(geo, mat);
+            posterTotal = N;
+            geo.setDrawRange(0, 0);
+            mainGroup.add(posterPoints);
+        }
+
         function createParticles() {
             const sphereGeo = new THREE.SphereGeometry(0.5, 20, 16); 
             const boxGeo = new THREE.BoxGeometry(0.55, 0.55, 0.55); 
@@ -1095,15 +1159,15 @@
             for (let i = 0; i < CONFIG.particles.count; i++) {
                 const rand = Math.random();
                 let mesh, type;
-                if (rand < 0.30) { mesh = new THREE.Mesh(boxGeo, greenMat); type = 'BOX'; }
-                else if (rand < 0.52) { mesh = new THREE.Mesh(boxGeo, goldMat); type = 'GOLD_BOX'; }
-                else if (rand < 0.67) { mesh = new THREE.Mesh(sphereGeo, goldMat); type = 'GOLD_SPHERE'; }
-                else if (rand < 0.73) { mesh = new THREE.Mesh(sphereGeo, redMat); type = 'RED'; }
-                else if (rand < 0.79) { mesh = new THREE.Mesh(sphereGeo, orangeMat); type = 'ORANGE'; }
-                else if (rand < 0.84) { mesh = new THREE.Mesh(sphereGeo, pinkMat); type = 'PINK'; }
-                else if (rand < 0.89) { mesh = new THREE.Mesh(sphereGeo, purpleMat); type = 'PURPLE'; }
-                else if (rand < 0.93) { mesh = new THREE.Mesh(sphereGeo, blueMat); type = 'BLUE'; }
-                else if (rand < 0.97) { mesh = new THREE.Mesh(sphereGeo, cyanMat); type = 'CYAN'; }
+                if (rand < 0.08) { mesh = new THREE.Mesh(boxGeo, greenMat); type = 'BOX'; }
+                else if (rand < 0.55) { mesh = new THREE.Mesh(boxGeo, goldMat); type = 'GOLD_BOX'; }
+                else if (rand < 0.78) { mesh = new THREE.Mesh(sphereGeo, goldMat); type = 'GOLD_SPHERE'; }
+                else if (rand < 0.83) { mesh = new THREE.Mesh(sphereGeo, redMat); type = 'RED'; }
+                else if (rand < 0.87) { mesh = new THREE.Mesh(sphereGeo, orangeMat); type = 'ORANGE'; }
+                else if (rand < 0.90) { mesh = new THREE.Mesh(sphereGeo, pinkMat); type = 'PINK'; }
+                else if (rand < 0.93) { mesh = new THREE.Mesh(sphereGeo, purpleMat); type = 'PURPLE'; }
+                else if (rand < 0.96) { mesh = new THREE.Mesh(sphereGeo, blueMat); type = 'BLUE'; }
+                else if (rand < 0.985) { mesh = new THREE.Mesh(sphereGeo, cyanMat); type = 'CYAN'; }
                 else { mesh = new THREE.Mesh(candyGeo, candyMat); type = 'CANE'; }
                 const s = 0.4 + Math.random() * 0.5;
                 mesh.scale.set(s,s,s); mesh.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
@@ -1111,15 +1175,16 @@
                 particleSystem.push(new Particle(mesh, type, false));
             }
             // v9：茂密叶层——700 片深绿/翠绿/嫩绿锥形叶，7 层叠上去，参与散开/聚合
-            const leafGeo = new THREE.ConeGeometry(0.55, 1.3, 5);
+            const leafGeo = new THREE.ConeGeometry(0.5, 1.6, 5);
             const leafMats = [
-                new THREE.MeshStandardMaterial({ color: 0x0a6620, metalness: 0.1, roughness: 0.7, emissive: 0x063d14, emissiveIntensity: 0.42 }),
-                new THREE.MeshStandardMaterial({ color: 0x17a34a, metalness: 0.1, roughness: 0.7, emissive: 0x0a5728, emissiveIntensity: 0.42 }),
-                new THREE.MeshStandardMaterial({ color: 0x6ee7a0, metalness: 0.1, roughness: 0.7, emissive: 0x1f5c36, emissiveIntensity: 0.42 })
+                new THREE.MeshStandardMaterial({ color: 0xc9962e, metalness: 0.85, roughness: 0.35, emissive: 0x7a5200, emissiveIntensity: 0.65, envMapIntensity: 1.8 }),
+                new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 0.9, roughness: 0.28, emissive: 0x996a00, emissiveIntensity: 0.7, envMapIntensity: 2.0 }),
+                new THREE.MeshStandardMaterial({ color: 0xffe9a8, metalness: 0.9, roughness: 0.22, emissive: 0xb8860b, emissiveIntensity: 0.75, envMapIntensity: 2.2 }),
+                new THREE.MeshStandardMaterial({ color: 0x2e6b34, metalness: 0.3, roughness: 0.6, emissive: 0x14401c, emissiveIntensity: 0.5 })
             ];
-            for (let i = 0; i < 700; i++) {
-                const leaf = new THREE.Mesh(leafGeo, leafMats[i % 3]);
-                const ls = 0.9 + Math.random() * 0.8;
+            for (let i = 0; i < 850; i++) {
+                const leaf = new THREE.Mesh(leafGeo, leafMats[i % 7 === 6 ? 3 : i % 3]);
+                const ls = 0.85 + Math.random() * 0.7;
                 leaf.scale.set(ls, ls, ls);
                 leaf.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
                 mainGroup.add(leaf);
@@ -1129,14 +1194,14 @@
             const points = 5;
             for (let i = 0; i < points * 2; i++) {
                 const angle = (i * Math.PI) / points + Math.PI / 2;
-                const r = (i % 2 === 0) ? 1.5 : 0.7;
+                const r = (i % 2 === 0) ? 2.3 : 1.0;
                 const x = Math.cos(angle) * r; const y = Math.sin(angle) * r;
                 if (i === 0) starShape.moveTo(x, y); else starShape.lineTo(x, y);
             }
             starShape.closePath();
             const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.4, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 2 });
             starGeo.center(); 
-            const starMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 1.5, metalness: 1.0, roughness: 0 });
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xffdd88, emissive: 0xffaa00, emissiveIntensity: 2.4, metalness: 1.0, roughness: 0 });
             const star = new THREE.Mesh(starGeo, starMat);
             star.position.set(0, CONFIG.particles.treeHeight/2 + 1.2, 0);
             mainGroup.add(star);
@@ -1474,10 +1539,10 @@
         }
 
         function addPhotoToScene(texture) {
-            const frameGeo = new THREE.BoxGeometry(1.4, 1.4, 0.05);
+            const frameGeo = new THREE.BoxGeometry(2.35, 2.35, 0.09);
             const frameMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.champagneGold, metalness: 1.0, roughness: 0.1 });
             const frame = new THREE.Mesh(frameGeo, frameMat);
-            let width = 1.2; let height = 1.2;
+            let width = 2.0; let height = 2.0;
             if (texture.image) {
                 const aspect = texture.image.width / texture.image.height;
                 if (aspect > 1) height = width / aspect; else width = height * aspect;
@@ -1488,8 +1553,12 @@
             photo.position.z = 0.04;
             const group = new THREE.Group();
             group.add(frame); group.add(photo);
-            frame.scale.set(width/1.2, height/1.2, 1);
-            const s = 0.8; group.scale.set(s,s,s);
+            const stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.5, 6), new THREE.MeshBasicMaterial({ color: 0xe8c97a }));
+            stringMesh.position.y = 1.95; group.add(stringMesh);
+            const hangBall = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffd966, metalness: 1.0, roughness: 0.15, emissive: 0x996a00, emissiveIntensity: 0.9 }));
+            hangBall.position.y = 1.28; group.add(hangBall);
+            frame.scale.set(width/2.0, height/2.0, 1);
+            const s = 1.05; group.scale.set(s,s,s);
             photoMeshGroup.add(group);
             const photoParticle = new Particle(group, 'PHOTO', false);
             particleSystem.push(photoParticle);
@@ -1813,6 +1882,14 @@
             }
             mainGroup.rotation.y = STATE.rotation.y;
             mainGroup.rotation.x = STATE.rotation.x;
+            if (posterPoints) {
+                posterUniforms.uTime.value = clock.elapsedTime;
+                const grow = THREE.MathUtils.clamp((clock.elapsedTime - 0.4) / 3.6, 0, 1);
+                posterPoints.geometry.setDrawRange(0, Math.floor(posterTotal * grow));
+                const targetOp = (STATE.mode === 'TREE') ? 1 : 0;
+                posterUniforms.uOpacity.value += (targetOp - posterUniforms.uOpacity.value) * Math.min(1, 3.5 * dt);
+                posterPoints.visible = posterUniforms.uOpacity.value > 0.02;
+            }
             // v8 开场：星星最先汇聚亮起
             if (treeStar && !INTRO.done) {
                 const sp = THREE.MathUtils.clamp(clock.elapsedTime / 0.9, 0, 1);
@@ -1846,7 +1923,7 @@
             if (bloomPass) {
                 const climax = (STATE.mode === 'HEART')
                     ? Math.max(0, 1 - Math.abs(performance.now() - heartEnteredAt - 1700) / 700) : 0;
-                bloomPass.strength = 0.55 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
+                bloomPass.strength = 0.9 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
             }
             // 树干/小星星在爱心模式缩小消失，变回圣诞树时再长回来
             for (let i = 0; i < staticDecor.length; i++) {
