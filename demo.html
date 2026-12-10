@@ -528,7 +528,7 @@
                 </label>
             </div>
             <!-- 【修改】添加了 Press 'S' for Stats 的提示 -->
-            <div class="hint-text">🫰 比心变爱心 | 🙏 双手合十下暴风雪</div>
+            <div class="hint-text">🤟 比心变爱心 | ✊ 握拳回树 | 🙏 双手合十下暴风雪</div>
             <div id="gesture-status" style="margin-top:6px;display:none;background:rgba(20,16,8,.55);border:1px solid rgba(232,201,122,.55);color:#f7ead0;padding:4px 14px;border-radius:999px;font-size:13px;letter-spacing:1px"></div>
         </div>
 
@@ -1728,12 +1728,20 @@
             // 四指全部蜷回：指尖明显比第二关节更靠近手腕
             return [[8,6],[12,10],[16,14],[20,18]].every(([tip, pip]) => d(tip, 0) < d(pip, 0) * 1.02);
         }
+        function isILoveYou(lm, handSize) {
+            const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+            const extended = (tip, pip, mcp, minLen) => d(tip, 0) > d(pip, 0) * 1.12 && d(tip, mcp) > minLen * handSize;
+            const curled = (tip, pip) => d(tip, 0) < d(pip, 0) * 1.06;
+            return extended(8, 6, 5, 0.55) && extended(20, 18, 17, 0.38)   // 食指+小指伸直
+                && curled(12, 10) && curled(16, 14)                        // 中指+无名指弯曲
+                && d(4, 5) > 0.45 * handSize;                              // 拇指张开
+        }
         function isFingerHeart(lm, handSize) {
             const d = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
             if (isFist(lm, handSize)) return false;             // 握拳绝不触发爱心
-            if (d(4, 8) > 0.42 * handSize) return false;        // 拇指食指指尖真正交叉贴近
-            if (d(8, 5) < 0.52 * handSize) return false;        // 食指半伸出（握拳时指尖贴回掌心）
-            if (d(8, 0) < d(5, 0) * 1.18) return false;         // 食指尖明显比指根离手腕远
+            if (d(4, 8) > 0.5 * handSize) return false;        // 拇指食指指尖真正交叉贴近
+            if (d(8, 5) < 0.45 * handSize) return false;        // 食指半伸出（握拳时指尖贴回掌心）
+            if (d(8, 0) < d(5, 0) * 1.1) return false;         // 食指尖明显比指根离手腕远
             if (d(4, 2) < 0.5 * handSize) return false;         // 拇指伸出交叉（握拳时拇指蜷着）
             if (d(4, 6) > 0.75 * handSize) return false;        // 拇指尖落在食指中段附近
             // 食指没有完全折叠：5->6 与 6->8 方向不能反折
@@ -1831,9 +1839,9 @@
                     return nowMs - gestureSince > ms;
                 };
                 // v10：比心手势优先判定，必须排在握拳之前——比心时三指弯曲，extensionRatio 也偏低
-                const fingerHeart = isFingerHeart(lm, handSize) && !fist;
+                const fingerHeart = (isILoveYou(lm, handSize) || isFingerHeart(lm, handSize)) && !fist;
                 if (STATE.mode === 'HEART') {
-                    if (fingerHeart) { gestureCandidate = null; setStatus('🫰 比心'); }
+                    if (fingerHeart) { gestureCandidate = null; setStatus('🤟 比心'); }
                     else if (nowMs - heartEnteredAt > HEART_HOLD_MS && fist) {
                         setStatus('✊ 握拳');
                         if (stable('TREE', 180)) { gestureCandidate = null; STATE.mode = 'TREE'; STATE.focusTarget = null; if (window.stopBlizzard) window.stopBlizzard(true); }
@@ -1843,8 +1851,8 @@
                     } else { gestureCandidate = null; setStatus('💗 爱心'); }
                 } else if (fingerHeart) {
                     lastHeartGestureAt = nowMs;
-                    setStatus('🫰 比心保持住…');
-                    if (stable('HEART', 500)) { gestureCandidate = null; setStatus('💗 爱心'); enterHeartMode(); }
+                    setStatus('🤟 比心保持住…');
+                    if (stable('HEART', 400)) { gestureCandidate = null; setStatus('💗 爱心'); enterHeartMode(); }
                 } else if (gestureCandidate === 'HEART' && nowMs - lastHeartGestureAt < 150) {
                     // 比心闪断容错
                 } else if (fist) {
