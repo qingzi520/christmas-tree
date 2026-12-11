@@ -603,9 +603,9 @@
                 accentRed: 0xe01e37,     
             },
             particles: {
-                count: 650,     
-                dustCount: 800, 
-                snowCount: 1500,
+                count: 800,     
+                dustCount: 1400, 
+                snowCount: 2400,
                 treeHeight: 28,  
                 treeRadius: 10    
             },
@@ -805,7 +805,7 @@
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 820 ? 1.75 : 2));
             // v10：ACES 电影级色调映射（配合 HDR HalfFloat 后期管线，颜色浓郁、高光不死白）
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.0;
+            renderer.toneMappingExposure = 0.95; // 亮度适中：有光感但不过曝
             container.appendChild(renderer.domElement);
             mainGroup = new THREE.Group();
             scene.add(mainGroup);
@@ -853,7 +853,7 @@
             composer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 820 ? 1.75 : 2));
             composer.setSize(size.x, size.y);
             composer.addPass(new RenderPass(scene, camera));
-            bloomPass = new UnrealBloomPass(size, 0.42, 0.35, 1.0);
+            bloomPass = new UnrealBloomPass(size, 0.45, 0.32, 1.05);
             // v10 修 alpha：bloom 模糊 shader 原版写死 alpha=1.0，叠加后整屏不透明，
             // 背后的极光画布从 v8 起一直被盖住；改成透传原 alpha 后极光才能真正透出来
             bloomPass.separableBlurMaterials.forEach(m => {
@@ -897,7 +897,7 @@
             geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
             geometry.setAttribute('userData', new THREE.Float32BufferAttribute(velocities, 2));
             const material = new THREE.PointsMaterial({
-                color: 0xffffff, size: 0.4, map: snowTexture, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false
+                color: 0xffffff, size: 0.46, map: snowTexture, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false
             });
             snowSystem = new THREE.Points(geometry, material);
             scene.add(snowSystem);
@@ -916,8 +916,8 @@
             // v13：暴风雪时 3D 雪也一起加强——落得更快、被风横向吹卷、雪粒略大略亮
             const bliz = (window.__blizzard && window.__blizzard.intensity) || 0;
             const gust3d = bliz * (0.55 + 0.45 * Math.sin(clock.elapsedTime * 0.9) * Math.sin(clock.elapsedTime * 0.37 + 1.3));
-            snowSystem.material.size = 0.4 + bliz * 0.38;
-            snowSystem.material.opacity = 0.8 + bliz * 0.18;
+            snowSystem.material.size = 0.46 + bliz * 0.42;
+            snowSystem.material.opacity = 0.85 + bliz * 0.15;
             for (let i = 0; i < CONFIG.particles.snowCount; i++) {
                 const fallSpeed = userData[i * 2];
                 positions[i * 3 + 1] -= fallSpeed * (1 + bliz * 2.4);
@@ -1082,8 +1082,8 @@
 // --> 
         // 海报款粒子：9000 颗 GPU 光点，树形 <-> 爱心 <-> 散开 三态形变（带拖尾层）
         function createPosterParticles() {
-            const N = 15000, H = CONFIG.particles.treeHeight, R = CONFIG.particles.treeRadius;
-            const golds = [[0.95,0.68,0.24],[0.88,0.55,0.16],[1.0,0.78,0.38],[0.78,0.48,0.13],[0.98,0.70,0.28]];
+            const N = 22000, H = CONFIG.particles.treeHeight, R = CONFIG.particles.treeRadius;
+            const golds = [[0.90,0.60,0.18],[0.82,0.48,0.12],[0.96,0.68,0.28],[0.72,0.42,0.10],[0.92,0.62,0.22],[0.85,0.52,0.15]];
             const jewels = [[1.0,0.35,0.45],[0.4,0.65,1.0],[0.45,0.95,0.85],[1.0,0.55,0.75]];
             const pos = new Float32Array(N*3), heart = new Float32Array(N*3),
                   scat = new Float32Array(N*3), col = new Float32Array(N*3),
@@ -1115,7 +1115,7 @@
                 scat.set([sr*Math.sin(ph)*Math.cos(th), sr*Math.sin(ph)*Math.sin(th)*0.8, sr*Math.cos(ph)], i*3);
                 const jewel = Math.random() < 0.045;
                 const c = jewel ? jewels[i % jewels.length] : golds[Math.floor(Math.random()*golds.length)];
-                const bright = jewel ? 1.05 : 0.72 + Math.random()*0.55;
+                const bright = jewel ? 1.0 : 0.62 + Math.random()*0.48;
                 col.set([c[0]*bright, c[1]*bright, c[2]*bright], i*3);
                 // 爱心配色：玫红->粉白渐变（按高度）+ 白色闪光点
                 const hyN = THREE.MathUtils.clamp((hy*hs*fill + 12) / 24, 0, 1);
@@ -1123,7 +1123,7 @@
                 const hb = 0.95 + Math.random()*0.5;
                 hcol.set(sparkle ? [hb, hb*0.95, hb] :
                     [(1.0)*hb, (0.28 + 0.42*hyN)*hb, (0.48 + 0.34*hyN)*hb], i*3);
-                siz[i] = Math.random() < 0.02 ? 2.0 + Math.random()*1.0 : 0.38 + Math.random()*0.85;
+                siz[i] = Math.random() < 0.025 ? 1.9 + Math.random()*1.1 : 0.30 + Math.random()*0.78;
                 pha[i] = Math.random() * Math.PI * 2;
                 dly[i] = Math.random();
             }
@@ -1157,7 +1157,7 @@
                             heartPos.xy *= beat;
                             vec3 pos3 = mix(position, heartPos, p);
                             // 形变途中旋涡：绕 Y 轴转 + 向外鼓
-                            float swirl = sin(p * 3.14159) * (1.6 + aDelay * 1.2) * (1.0 - sp);
+                            float swirl = sin(p * 3.14159) * (2.1 + aDelay * 1.5) * (1.0 - sp);
                             float cs = cos(swirl), sn = sin(swirl);
                             pos3.xz = mat2(cs, -sn, sn, cs) * pos3.xz;
                             pos3.xz *= 1.0 + sin(p * 3.14159) * 0.22;
@@ -1166,9 +1166,10 @@
                             pos3.y += sin(uTime * 0.9 + aPhase * 2.7) * 0.14;
                             pos3.x += cos(uTime * 0.7 + aPhase * 3.9) * 0.10;
                             vColor = mix(aColor, aHeartColor, p);
-                            vTw = 0.72 + 0.28 * sin(uTime * 2.4 + aPhase * 3.1);
+                            float tw1 = sin(uTime * 2.6 + aPhase * 3.1);
+                            vTw = 0.66 + 0.34 * tw1 + 0.45 * pow(max(tw1, 0.0), 10.0);
                             vec4 mv = modelViewMatrix * vec4(pos3, 1.0);
-                            gl_PointSize = aSize * uPR * vTw * (1.0 + p * 0.25) * (170.0 / -mv.z);
+                            gl_PointSize = aSize * uPR * (0.85 + 0.3 * vTw) * (1.0 + p * 0.25) * (185.0 / -mv.z);
                             gl_Position = projectionMatrix * mv;
                         }`,
                     fragmentShader: `
@@ -1176,13 +1177,15 @@
                         varying vec3 vColor; varying float vTw;
                         void main() {
                             float d = length(gl_PointCoord - 0.5);
-                            float a = smoothstep(0.5, 0.05, d);
-                            gl_FragColor = vec4(vColor * vTw, a * uOpacity * uOpacityScale);
+                            float halo = smoothstep(0.5, 0.05, d);
+                            float core = smoothstep(0.22, 0.0, d);
+                            float a = halo * 0.75 + core * 0.55;
+                            gl_FragColor = vec4(vColor * vTw * (0.9 + core * 0.5), a * uOpacity * uOpacityScale);
                         }`
                 });
                 return { mat, uniforms };
             };
-            const main = makeMat(1.0), trail = makeMat(0.32);
+            const main = makeMat(1.0), trail = makeMat(0.42);
             posterUniforms = main.uniforms;
             posterTrailUniforms = trail.uniforms;
             posterTrail = new THREE.Points(geo, trail.mat);
@@ -1922,10 +1925,13 @@
             }
             mainGroup.rotation.y = STATE.rotation.y;
             mainGroup.rotation.x = STATE.rotation.x;
-            const gsTarget = (STATE.mode === 'TREE') ? 1.3 : (STATE.mode === 'HEART' ? 1.04 : 1.0);
+            // 底座入画修复：横屏 fov42 时整树（含星顶到鎏金底座）按屏高约76%缩放并上移，
+            // 底座底部落在约86%屏高处，避开底部按钮行；竖屏 fov60 视野更高，略缩即可。
+            const _portrait = camera.aspect < 0.8;
+            const gsTarget = (STATE.mode === 'TREE') ? (_portrait ? 1.22 : 0.92) : (STATE.mode === 'HEART' ? 1.04 : 1.0);
             const gs = mainGroup.scale.x + (gsTarget - mainGroup.scale.x) * Math.min(1, 2.2 * dt);
             mainGroup.scale.setScalar(gs);
-            const gyTarget = (STATE.mode === 'TREE') ? -2.4 : 0;
+            const gyTarget = (STATE.mode === 'TREE') ? (_portrait ? -1.6 : 1.24) : 0;
             mainGroup.position.y += (gyTarget - mainGroup.position.y) * Math.min(1, 2.2 * dt);
             if (posterPoints) {
                 const grow = THREE.MathUtils.clamp((clock.elapsedTime - 0.4) / 3.6, 0, 1);
@@ -1961,7 +1967,7 @@
             }
             if (heartLight) heartLight.intensity = heartBlend * (340 + 70 * Math.sin(elapsed * 2.0) + 30 * Math.sin(elapsed * 4.0 + 0.7)); // v11：与粒子双拍心跳同步
             if (heartGlow) {
-                heartGlow.material.opacity = heartBlend * (0.34 + 0.08 * Math.sin(elapsed * 2.0));
+                heartGlow.material.opacity = heartBlend * (0.38 + 0.08 * Math.sin(elapsed * 2.0));
                 heartGlow.scale.setScalar(52 * (1 + 0.04 * Math.sin(elapsed * 2.0)));
             }
             if (heartGlowOuter) { // v11：外层光晕错相位慢呼吸
@@ -1979,7 +1985,7 @@
             if (bloomPass) {
                 const climax = (STATE.mode === 'HEART')
                     ? Math.max(0, 1 - Math.abs(performance.now() - heartEnteredAt - 1700) / 700) : 0;
-                bloomPass.strength = 0.42 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
+                bloomPass.strength = 0.45 + heartBlend * (0.18 + 0.05 * Math.sin(elapsed * 2.0)) + climax * 0.5; // v11：爱心期 bloom 随心跳轻呼吸
             }
             // 树干/小星星在爱心模式缩小消失，变回圣诞树时再长回来
             for (let i = 0; i < staticDecor.length; i++) {
@@ -2185,13 +2191,13 @@
                 canvas.style.height = H + 'px';
                 ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
                 // 密度随屏幕面积调整：平时 60~170 片，暴风雪额外 340~780 片，手机端不卡
-                normalTarget = Math.max(60, Math.min(170, Math.floor(W * H / 11000)));
-                blizzardTarget = Math.max(340, Math.min(780, Math.floor(W * H / 2600)));
+                normalTarget = Math.max(80, Math.min(220, Math.floor(W * H / 8000)));
+                blizzardTarget = Math.max(420, Math.min(950, Math.floor(W * H / 2000)));
                 var total = normalTarget + blizzardTarget;
                 while (flakes.length < total) flakes.push(makeFlake(true, flakes.length >= normalTarget));
                 if (flakes.length > total) flakes.length = total;
                 for (var i = 0; i < flakes.length; i++) flakes[i].extra = i >= normalTarget;
-                while (streaks.length < 46) streaks.push(makeStreak(true));
+                while (streaks.length < 64) streaks.push(makeStreak(true));
             }
 
             var lastNow = 0;
@@ -2475,6 +2481,18 @@
                             [0.90, 'rgba(165, 255, 232, 0.30)'], [0.97, 'rgba(150, 255, 228, 0.13)'],
                             [1, 'rgba(145, 255, 225, 0)']]
                 },
+                { // 高空紫粉薄纱（最高、最淡，随慢漂移铺满上空，补氛围纵深）
+                    base: 0.22, height: 0.40, alpha: 0.30, phase: 5.6, drift: 0.008, raySeed: 15.9,
+                    stops: [[0, 'rgba(170, 100, 255, 0)'], [0.25, 'rgba(185, 110, 250, 0.06)'],
+                            [0.52, 'rgba(230, 120, 235, 0.10)'], [0.78, 'rgba(170, 220, 235, 0.15)'],
+                            [0.94, 'rgba(165, 255, 225, 0.20)'], [1, 'rgba(155, 255, 220, 0)']]
+                },
+                { // 主幕下方细亮绿边带：真实极光下边缘最亮最锐的一道光带
+                    base: 0.47, height: 0.20, alpha: 0.55, phase: 0.4, drift: 0.017, raySeed: 3.3,
+                    stops: [[0, 'rgba(90, 240, 200, 0)'], [0.45, 'rgba(80, 250, 195, 0.10)'],
+                            [0.78, 'rgba(130, 255, 205, 0.34)'], [0.93, 'rgba(205, 255, 225, 0.55)'],
+                            [0.98, 'rgba(160, 255, 210, 0.28)'], [1, 'rgba(140, 255, 205, 0)']]
+                },
                 { // 最低一层贴近地平线的淡绿雾光
                     base: 0.74, height: 0.26, alpha: 0.20, phase: 1.2, drift: 0.006, raySeed: 11.3,
                     stops: [[0, 'rgba(80, 200, 220, 0)'], [0.40, 'rgba(80, 230, 200, 0.08)'],
@@ -2504,18 +2522,18 @@
                 skyGrad = ctx.createLinearGradient(0, 0, 0, H);
                 skyGrad.addColorStop(0, '#03050e');
                 skyGrad.addColorStop(0.24, '#070d28');
-                skyGrad.addColorStop(0.46, '#0c1234');
-                skyGrad.addColorStop(0.66, '#141038');
+                skyGrad.addColorStop(0.46, '#0d1538');
+                skyGrad.addColorStop(0.66, '#16113e');
                 skyGrad.addColorStop(0.84, '#101631');
                 skyGrad.addColorStop(1, '#0a1a2c');
                 stars = []; sparkles = [];
-                var n = Math.floor(W * H / 9000);
+                var n = Math.floor(W * H / 6200);
                 for (var i = 0; i < n; i++) stars.push({
                     x: Math.random() * W, y: Math.pow(Math.random(), 1.35) * H * 0.82,
                     r: (0.35 + Math.random() * 0.95) * DPR, p: Math.random() * Math.PI * 2,
                     s: 0.4 + Math.random() * 1.1, warm: Math.random() < 0.22
                 });
-                for (var j = 0; j < 10; j++) sparkles.push({
+                for (var j = 0; j < 16; j++) sparkles.push({
                     x: Math.random() * W, y: Math.random() * H * 0.55,
                     r: (2.0 + Math.random() * 2.4) * DPR, p: Math.random() * Math.PI * 2, s: 0.5 + Math.random() * 0.7
                 });
@@ -2528,13 +2546,16 @@
             // 竖直光柱亮度：多层正弦叠加的平滑 1D 噪声（用归一化坐标 u，与分辨率无关），
             // 细光柱 + 中光柱 + 大明暗团块三档叠加，再 smoothstep 柔化，避免规则条纹感
             function rayBrightness(u, t, seed) {
-                var v = 0.56
-                    + 0.20 * Math.sin(u * 43.0 + seed * 7.0 + t * 0.21)
+                var v = 0.54
+                    + 0.19 * Math.sin(u * 43.0 + seed * 7.0 + t * 0.21)
                     + 0.15 * Math.sin(u * 97.0 - seed * 13.0 - t * 0.33)
-                    + 0.18 * Math.sin(u * 17.0 + seed * 3.0 - t * 0.11)
-                    + 0.13 * Math.sin(u * 6.3 + seed * 1.7 + t * 0.05)
-                    + 0.07 * Math.sin(u * 181.0 + seed * 29.0 + t * 0.52);
-                return 0.10 + 0.95 * smoothstep(0.05, 1.05, v);
+                    + 0.10 * Math.sin(u * 151.0 + seed * 21.0 + t * 0.47)
+                    + 0.17 * Math.sin(u * 17.0 + seed * 3.0 - t * 0.11)
+                    + 0.14 * Math.sin(u * 6.3 + seed * 1.7 + t * 0.05)
+                    + 0.08 * Math.sin(u * 263.0 - seed * 37.0 - t * 0.71)
+                    // 横向行进的脉动波：亮斑沿光幕缓慢流动，像真极光的涌动
+                    + 0.16 * Math.sin(u * 9.0 - t * 0.55 + seed * 5.0) * Math.sin(u * 3.1 + t * 0.13);
+                return 0.08 + 1.0 * smoothstep(0.02, 1.08, v);
             }
             function drawCurtain(c, t) {
                 var step = 2;
@@ -2546,15 +2567,20 @@
                     var yB = baseY
                         + Math.sin(u * 5.1 + c.phase + t * c.drift * 6.0) * LH * 0.038
                         + Math.sin(u * 2.2 - c.phase * 1.7 + t * c.drift * 3.4) * LH * 0.052
-                        + Math.sin(u * 11.7 + c.phase * 0.6 - t * c.drift * 9.0) * LH * 0.014;
+                        + Math.sin(u * 11.7 + c.phase * 0.6 - t * c.drift * 9.0) * LH * 0.014
+                        + Math.sin(u * 27.0 - c.phase * 2.1 + t * c.drift * 14.0) * LH * 0.005;
                     // 光幕高度随位置起伏（光柱长短不一，过渡平滑）
                     var h = maxH * (0.74
                         + 0.24 * Math.sin(u * 3.4 + c.phase * 2.3 + t * 0.045)
                         + 0.13 * Math.sin(u * 9.1 - t * 0.09 + c.phase)
                         + 0.06 * Math.sin(u * 23.0 + t * 0.16 - c.phase));
                     if (h < 8) h = 8;
-                    lctx.globalAlpha = c.alpha * rayBrightness(u, t, c.raySeed);
+                    var rb = rayBrightness(u, t, c.raySeed);
+                    lctx.globalAlpha = c.alpha * rb;
                     lctx.drawImage(c.strip, x, yB - h, step + 1.2, h);
+                    lctx.globalAlpha = c.alpha * rb * 0.5;
+                    lctx.fillStyle = 'rgba(190, 255, 222, 0.55)';
+                    lctx.fillRect(x, yB - LH * 0.012, step + 1.2, LH * 0.012);
                 }
                 lctx.globalAlpha = 1;
             }
@@ -2602,10 +2628,10 @@
                 var blurSmall = Math.max(5, W * 0.005);
                 if ('filter' in ctx) {
                     ctx.filter = 'blur(' + blurBig + 'px)';
-                    ctx.globalAlpha = 0.55;
+                    ctx.globalAlpha = 0.62;
                     ctx.drawImage(layer, -blurBig, -blurBig, W + blurBig * 2, H + blurBig * 2);
                     ctx.filter = 'blur(' + blurSmall + 'px)';
-                    ctx.globalAlpha = 0.92;
+                    ctx.globalAlpha = 0.98;
                     ctx.drawImage(layer, -blurSmall, -blurSmall, W + blurSmall * 2, H + blurSmall * 2);
                     ctx.filter = 'none';
                 } else {
